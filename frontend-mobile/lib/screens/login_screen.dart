@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
-import 'signup_screen.dart';
+import 'dashboard_screen.dart';
 import 'forgot_password_screen.dart';
+import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,6 +16,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -31,6 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (value == null || value.trim().isEmpty) {
       return 'Enter your email or phone number';
     }
+
     return null;
   }
 
@@ -38,24 +42,45 @@ class _LoginScreenState extends State<LoginScreen> {
     if (value == null || value.isEmpty) {
       return 'Enter your password';
     }
+
     if (value.length < 6) {
       return 'Password must be at least 6 characters';
     }
+
     return null;
   }
 
   Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
+    // Check whether all form fields are valid.
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-    setState(() => _isLoading = true);
+    // Show loading state.
+    setState(() {
+      _isLoading = true;
+    });
 
-    // TODO: replace with real authentication call.
+    // Temporary delay.
+    // Later, replace this with your backend login API call.
     await Future.delayed(const Duration(seconds: 1));
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+    // Check that this screen still exists.
+    if (!mounted) {
+      return;
+    }
 
-    // Navigate to the app's home screen on success.
+    // Stop loading.
+    setState(() {
+      _isLoading = false;
+    });
+
+    // Navigate to Dashboard.
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (context) => const DashboardScreen(),
+      ),
+    );
   }
 
   @override
@@ -72,15 +97,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 8),
+
+                  // Back button
                   IconButton(
                     padding: EdgeInsets.zero,
                     alignment: Alignment.centerLeft,
-                    icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
-                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: AppColors.textDark,
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
                   ),
+
                   const SizedBox(height: 12),
+
+                  // Login heading
                   const HeaderPill(label: 'Log in'),
+
                   const SizedBox(height: 36),
+
+                  // Email / Phone field
                   CustomTextField(
                     controller: _identifierController,
                     hint: 'Email / Phone number',
@@ -88,7 +126,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.emailAddress,
                     validator: _validateIdentifier,
                   ),
+
                   const SizedBox(height: 18),
+
+                  // Password field
                   CustomTextField(
                     controller: _passwordController,
                     hint: 'Password',
@@ -104,18 +145,24 @@ class _LoginScreenState extends State<LoginScreen> {
                         size: 20,
                       ),
                       onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
+                        setState(() {
+                          _obscurePassword = !_obscurePassword;
+                        });
                       },
                     ),
                   ),
+
                   const SizedBox(height: 10),
+
+                  // Forgot password
                   Align(
                     alignment: Alignment.center,
                     child: TextButton(
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const ForgotPasswordScreen(),
+                            builder: (context) =>
+                                const ForgotPasswordScreen(),
                           ),
                         );
                       },
@@ -128,13 +175,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 8),
+
+                  // Login button
                   CustomButton(
                     label: 'Log in',
                     onPressed: _handleLogin,
                     isLoading: _isLoading,
                   ),
+
                   const SizedBox(height: 20),
+
+                  // Signup navigation
                   Center(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -150,7 +203,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           onTap: () {
                             Navigator.of(context).pushReplacement(
                               MaterialPageRoute(
-                                builder: (_) => const SignupScreen(),
+                                builder: (context) =>
+                                    const SignupScreen(),
                               ),
                             );
                           },
