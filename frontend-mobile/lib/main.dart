@@ -1,15 +1,20 @@
-import 'package:flutter/material.dart';
-import 'package:background_fetch/background_fetch.dart';
-import 'patient_registration_screen.dart';
-import 'database_helper.dart';
 import 'dart:convert';
+import 'screens/dashboard_screen.dart';
+
+import 'package:background_fetch/background_fetch.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-// This background event handler wakes up automatically on a 2G/3G network pulse
+import 'database_helper.dart';
+import 'screens/login_screen.dart';
+
+// This background event handler handles pending patient data
+// when the app is running a background fetch task.
 @pragma('vm:entry-point')
 void backgroundFetchHeadlessTask(HeadlessTask task) async {
-  String taskId = task.taskId;
-  bool isTimeout = task.timeout;
+  final String taskId = task.taskId;
+  final bool isTimeout = task.timeout;
+
   if (isTimeout) {
     BackgroundFetch.finish(taskId);
     return;
@@ -17,39 +22,51 @@ void backgroundFetchHeadlessTask(HeadlessTask task) async {
 
   try {
     final db = await DatabaseHelper.instance.database;
+
     final List<Map<String, dynamic>> pendingRecords = await db.query(
       'patients',
-      where: "sync_status = ?",
+      where: 'sync_status = ?',
       whereArgs: ['PENDING'],
     );
 
     if (pendingRecords.isNotEmpty) {
-      final Uri backendSyncUrl = Uri.parse("http://10.0.2");
+      final Uri backendSyncUrl = Uri.parse('http://10.0.2');
+
       final response = await http.post(
         backendSyncUrl,
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({"records": pendingRecords}),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'records': pendingRecords,
+        }),
       );
 
       if (response.statusCode == 200) {
         await db.update(
           'patients',
-          {'sync_status': 'COMPLETED'},
-          where: "sync_status = ?",
+          {
+            'sync_status': 'COMPLETED',
+          },
+          where: 'sync_status = ?',
           whereArgs: ['PENDING'],
         );
       }
     }
-  } catch (_) {}
+  } catch (_) {
+    // Prevent the background task from crashing the app.
+  }
+
   BackgroundFetch.finish(taskId);
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const SehatSetuApp());
 
-  // Register headless task wrapper for background processing
+  // Register background processing before starting the app.
   BackgroundFetch.registerHeadlessTask(backgroundFetchHeadlessTask);
+
+  runApp(const SehatSetuApp());
 }
 
 class SehatSetuApp extends StatefulWidget {
@@ -67,21 +84,24 @@ class _SehatSetuAppState extends State<SehatSetuApp> {
   }
 
   Future<void> initPlatformState() async {
-    // Configure background task constraints to execute every 15 minutes over 2G/3G cells
-    int status = await BackgroundFetch.configure(BackgroundFetchConfig(
-      minimumFetchInterval: 15,
-      stopOnTerminate: false,
-      enableHeadless: true,
-      requiresBatteryNotLow: false,
-      requiresCharging: false,
-      requiresStorageNotLow: false,
-      requiresDeviceIdle: false,
-      requiredNetworkType: NetworkType.ANY, // Fires on any weak data spike!
-    ), (String taskId) async {
-      BackgroundFetch.finish(taskId);
-    }, (String taskId) async {
-      BackgroundFetch.finish(taskId);
-    });
+    await BackgroundFetch.configure(
+      BackgroundFetchConfig(
+        minimumFetchInterval: 15,
+        stopOnTerminate: false,
+        enableHeadless: true,
+        requiresBatteryNotLow: false,
+        requiresCharging: false,
+        requiresStorageNotLow: false,
+        requiresDeviceIdle: false,
+        requiredNetworkType: NetworkType.ANY,
+      ),
+      (String taskId) async {
+        BackgroundFetch.finish(taskId);
+      },
+      (String taskId) async {
+        BackgroundFetch.finish(taskId);
+      },
+    );
   }
 
   @override
@@ -89,11 +109,16 @@ class _SehatSetuAppState extends State<SehatSetuApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SehatSetu Telemedicine',
+
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B0000)),
         useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF2FA99A),
+        ),
       ),
-      home: const PatientRegistrationScreen(),
+
+      // Authentication UI starts first.
+      home: const LoginScreen(),
     );
   }
 }
